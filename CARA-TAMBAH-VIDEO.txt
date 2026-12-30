@@ -1,0 +1,15 @@
+CARA MENAMBAH VIDEO DARI GOOGLE DRIVE KE WEBSITE SNC CINEMATIC
+==============================================================
+
+File video di folder Google Drive "File mau uplod" berukuran besar (30-534 MB),
+jadi perlu dikompres dulu agar website tetap ringan dan cepat dibuka di HP.
+
+1. Kompres video menggunakan FFmpeg (opsional, bisa juga pakai HandBrake / CapCut):
+   ffmpeg -i input.mov -an -t 8 -vf "scale=-2:720" -c:v libx264 -crf 28 -preset slow -movflags +faststart karya-4.mp4
+   ffmpeg -i input.mov -ss 00:00:02 -frames:v 1 -q:v 3 karya-4.jpg
+
+2. Taruh karya-4.mp4 dan karya-4.jpg di folder yang sama dengan index.html.
+
+3. Buka index.html, cari array KARYA_ITEMS (atau HERO_SLIDES untuk slider beranda),
+   lalu tambahkan 1 baris:
+   { tag: 'Karya 04', title: 'Judul Karya', video: 'karya-4.mp4', poster: 'karya-4.jpg', tiktok: 'LINK_TIKTOK' }
