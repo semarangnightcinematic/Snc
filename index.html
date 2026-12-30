@@ -1516,7 +1516,7 @@
       // BACKEND GOOGLE SHEETS + GOOGLE CALENDAR (lihat backend/Code.gs)
       // Tempel URL Web App Google Apps Script (berakhiran /exec) di sini:
       // ================================================================
-      const BACKEND_URL = '';
+      const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwpWKWixZZqKL00gSW_krUOxmTmdI8TdoQYX-KbPCiCJWSEpNhFPTMwRc4-u7C3Tb-l0A/exec';
 
       const PK = [
         ['Elit Cinema', 175000, 2],
@@ -1590,6 +1590,7 @@
         try {
           const res = await fetch(`${BACKEND_URL}?action=slots&date=${encodeURIComponent(dateStr)}`);
           const json = await res.json();
+          if (val('tgl') !== dateStr) return; // tanggal sudah diganti saat menunggu
           if (json && json.ok) {
             bookedCache[dateStr] = Array.isArray(json.booked) ? json.booked : [];
             slotCheckState = 'ok';
@@ -1597,6 +1598,7 @@
             slotCheckState = 'err';
           }
         } catch {
+          if (val('tgl') !== dateStr) return;
           slotCheckState = 'err';
         }
         renderSlotInfo(dateStr);
@@ -2001,6 +2003,7 @@
         } catch {}
       };
 
+      let waTersimpan = ''; // tautan WhatsApp setelah booking tercatat
       const sync = () => {
         const [n, h] = pk();
         const tg = tglID(val('tgl'));
@@ -2058,6 +2061,11 @@
           'Status pembayaran: menunggu verifikasi manual oleh SNC (belum dikonfirmasi lunas).',
           'Ketentuan DP: kembali 50% jika saya membatalkan, 100% jika SNC tidak bisa di tanggal itu.'
         ].join('\n'));
+        if (waTersimpan) {
+          $('kirim').textContent = 'Buka WhatsApp';
+          $('kirim').href = waTersimpan;
+          $('info').textContent = 'Jadwal sudah tercatat. Tekan "Buka WhatsApp" untuk mengirim konfirmasi.';
+        }
       };
 
       const bad = (id, isBad) => {
@@ -2126,6 +2134,7 @@
         const w = e.target.closest('.bad');
         if (w) w.classList.remove('bad');
         e.target.removeAttribute('aria-invalid');
+        waTersimpan = '';
         sync();
         saveDraft();
       });
@@ -2147,6 +2156,7 @@
 
       let isSubmitting = false;
       $('kirim').onclick = async e => {
+        if (waTersimpan) return; // sudah tercatat: tautan langsung membuka WhatsApp
         sync();
         for (const k of [0, 1, 2]) {
           if (!pass(k)) { e.preventDefault(); return; }
@@ -2175,6 +2185,7 @@
             jam: val('jam'),
             lokasi: val('lokasi'),
             nama: val('nama'),
+            email: val('email'),
             konsep: val('konsep') || '-',
             izin: iz,
             dpMode: now ? 'kini' : 'nanti',
@@ -2216,12 +2227,15 @@
           ].join('\n');
           $('info').textContent = `Jadwal berhasil dicatat (${json.bookingId})! Silakan lanjutkan konfirmasi di WhatsApp.`;
           try { localStorage.removeItem(DRAFT_KEY); } catch {}
-          window.open('https://wa.me/6287711706853?text=' + encodeURIComponent(waText), '_blank', 'noopener,noreferrer');
+          // Pindah di tab yang sama: Safari memblokir window.open setelah menunggu server
+          waTersimpan = 'https://wa.me/6287711706853?text=' + encodeURIComponent(waText);
+          location.href = waTersimpan;
         } catch {
           $('info').textContent = 'Koneksi ke server booking gagal. Coba lagi beberapa saat atau hubungi WhatsApp SNC.';
         } finally {
           isSubmitting = false;
-          btn.textContent = oldText;
+          btn.textContent = waTersimpan ? 'Buka WhatsApp' : oldText;
+          if (waTersimpan) btn.href = waTersimpan;
           btn.style.pointerEvents = '';
         }
       };
@@ -2229,6 +2243,7 @@
       $('reset-draft').onclick = () => {
         try { localStorage.removeItem(DRAFT_KEY); } catch {}
         f.reset();
+        waTersimpan = '';
         $('p0').checked = true;
         $('dp-kini').checked = true;
         $('j50').checked = true;
@@ -2253,6 +2268,7 @@
 
       loadDraft();
       step(0);
+      fetchSlots(val('tgl'));
 
       // Invoice Preview & Print
       const invModal = $('invoice-modal');
